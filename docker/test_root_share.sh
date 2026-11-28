@@ -27,7 +27,7 @@ MNT=$1
 HERE=$(cd "$(dirname "$0")" && pwd)
 NAME=cv-rootshare-test
 PW=test-pw-only
-D() { docker --context colima-cryptic-vaults "$@"; }
+D() { docker --host "unix://$HOME/.colima/cryptic-vaults/docker.sock" "$@"; }
 stop() { /sbin/umount "$MNT" 2>/dev/null; D rm -f "$NAME" >/dev/null 2>&1; }
 fail() { echo "FAIL: $1"; stop; exit 1; }
 trap stop EXIT

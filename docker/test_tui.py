@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Headless check of the macOS drives pane and details controls, inside the image (no VM disks needed):
 
-    docker --context colima-cryptic-vaults run --rm -v "$PWD:/src:ro" -e CRYPTIC_VAULTS_HOST=macos --entrypoint python3 \
+    docker --host "unix://$HOME/.colima/cryptic-vaults/docker.sock" run --rm -v "$PWD:/src:ro" -e CRYPTIC_VAULTS_HOST=macos --entrypoint python3 \
         cryptic-vaults:latest /src/docker/test_tui.py
 """
 import asyncio

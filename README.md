@@ -46,12 +46,6 @@ Everything it creates is standard **LUKS2**, the format `cryptsetup` uses on Lin
 ### Linux
 
 ```sh
-git clone https://github.com/nockesocks/cryptic-vaults.git && cd cryptic-vaults && ./install.sh
-```
-
-Or in one line:
-
-```sh
 curl -fsSL https://raw.githubusercontent.com/nockesocks/cryptic-vaults/main/install.sh | sh
 ```
 
@@ -65,18 +59,20 @@ Cryptic Vaults runs in a small Linux VM on your Mac (tested on Apple silicon), s
 brew install colima docker docker-compose qemu
 ```
 
-Then run the same installer. It asks where unlocked drives should appear (default `~/cryptic-vaults`) and builds Cryptic Vaults' image.
+Then run the same installer. It asks where unlocked drives should appear (default `~/cryptic-vaults`) and builds Cryptic Vaults' image in its VM. When it's done, type `cryptic-vaults` to start.
 
 ```sh
-git clone https://github.com/nockesocks/cryptic-vaults.git && cd cryptic-vaults && ./install.sh
+curl -fsSL https://raw.githubusercontent.com/nockesocks/cryptic-vaults/main/install.sh | sh
 ```
+
+The installer downloads only what it installs and leaves nothing else behind, wherever you run it from. To install from a clone instead, run `./install.sh` inside it. The clone isn't needed afterwards, so you can delete it.
 
 > [!IMPORTANT]
 > Cryptic Vaults reads your drives directly, which macOS only allows with **Full Disk Access** (System Settings ▸ Privacy & Security ▸ Full Disk Access). Grant it to your terminal app **and** to any multiplexer you run inside it (tmux, zellij…), then restart them. Without it, drives never show up.
 
 Files on a drive that only root can read, such as a backup made with `sudo` on Linux, can't be opened from the Mac, even with `sudo`. To reach them, start with `cryptic-vaults --root-share`. Anything running as you can then read and change every file on a mounted drive. New files take the owner of their folder, and existing files keep theirs.
 
-To remove Cryptic Vaults, run `./install.sh --uninstall`. Your settings are kept.
+To remove Cryptic Vaults, on Linux or macOS, run `curl -fsSL https://raw.githubusercontent.com/nockesocks/cryptic-vaults/main/install.sh | sh -s -- --uninstall`. Your settings are kept.
 
 ### Update
 

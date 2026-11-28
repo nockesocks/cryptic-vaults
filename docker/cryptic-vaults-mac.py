@@ -43,8 +43,10 @@ HOME = Path(PW.pw_dir)
 CONFIG = HOME / ".config" / "cryptic-vaults" / "tui"
 CTL = CONFIG / "ctl"
 CLIP_MAX = 1 << 20  # characters the TUI may put on the clipboard in one request
-DOCKER = ["docker", "--context", f"colima-{PROFILE}"]  # never DOCKER_CONTEXT: `colima stop` would then reset
-USER_ENV = {"HOME": str(HOME), "USER": USER,                # the user's active context to `default`
+# The VM's socket, not its docker context: `colima stop` deletes the context, and `colima start` on a VM that's
+# still running doesn't make it again. The user's own active context is never touched.
+DOCKER = ["docker", "--host", f"unix://{HOME}/.colima/{PROFILE}/docker.sock"]
+USER_ENV = {"HOME": str(HOME), "USER": USER,
             "PATH": os.environ.get("CRYPTIC_VAULTS_PATH") or "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"}
 
 
@@ -366,17 +368,17 @@ def compose(*args, **kw):
     return as_user([*DOCKER, "compose", "-f", str(APP_DIR / "docker" / "compose.yml"), *args], env=env, **kw)
 
 
-def start_vm():
-    say("starting the Cryptic Vaults VM")
+def start_vm(msg: str = "starting the Cryptic Vaults VM"):
+    say(msg)
     as_user(["colima", "start", PROFILE, "--vm-type", "qemu", "--cpus", "2", "--memory", "4", "--disk", "10",
              "--activate=false"], stdout=subprocess.DEVNULL)
 
 
 def build():
     """install.sh: build the image once, so the first `cryptic-vaults` starts quickly."""
-    start_vm()
-    say("building the Cryptic Vaults image")
+    start_vm("building the Cryptic Vaults image in its VM; this doesn't start the app")
     compose("build")
+    say("image built; stopping the VM")
     as_user(["colima", "stop", PROFILE], check=False, capture_output=True)
 
 
@@ -467,5 +469,19 @@ def main():
         say("done")
 
 
+def failed_step(e: subprocess.CalledProcessError) -> str:
+    """The command that failed, without as_user's sudo/env prefix (it carries the session's Samba password)."""
+    cmd = [str(c) for c in e.cmd]
+    if "/usr/bin/env" in cmd:
+        cmd = cmd[cmd.index("/usr/bin/env") + 1:]
+    cmd = [c for c in cmd if not re.match(r"^[A-Z_]+=", c)]
+    if cmd[1:2] == ["--host"]:
+        del cmd[1:3]
+    return f"cryptic-vaults: {' '.join(cmd[:4])} failed (exit {e.returncode}); details are above"
+
+
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except subprocess.CalledProcessError as e:
+        sys.exit(failed_step(e))

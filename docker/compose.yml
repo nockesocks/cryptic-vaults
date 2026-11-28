@@ -1,4 +1,4 @@
-# Run by the Mac wrapper against the `cryptic-vaults` Colima VM (docker --context colima-cryptic-vaults).
+# Run by the Mac wrapper against the `cryptic-vaults` Colima VM (docker --host unix://~/.colima/cryptic-vaults/docker.sock).
 name: cryptic-vaults
 services:
   cryptic-vaults:

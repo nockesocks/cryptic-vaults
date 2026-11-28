@@ -116,7 +116,7 @@ MKFS = {  # fstype -> (binary, label flag, force flag)
 FOREIGN_OWNER_FS = {"vfat", "exfat", "ntfs", "ntfs3"}  # need uid=/gid= mount opts
 
 # ───────────────────────────── about ────────────────────────────────
-VERSION = "0.2.2"
+VERSION = "0.2.3"
 RELEASES = "https://github.com/nockesocks/cryptic-vaults/releases/latest"
 ANDROID = "https://github.com/nockesocks/cryptic-vaults-android"
 DEV_GITHUB = "https://github.com/nockesocks?tab=repositories&q=cryptic"  # the Cryptic apps only (a Cryptic org page later)
