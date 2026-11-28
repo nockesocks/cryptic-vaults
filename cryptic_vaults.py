@@ -116,7 +116,7 @@ MKFS = {  # fstype -> (binary, label flag, force flag)
 FOREIGN_OWNER_FS = {"vfat", "exfat", "ntfs", "ntfs3"}  # need uid=/gid= mount opts
 
 # ───────────────────────────── about ────────────────────────────────
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 RELEASES = "https://github.com/nockesocks/cryptic-vaults/releases/latest"
 ANDROID = "https://github.com/nockesocks/cryptic-vaults-android"
 DEV_GITHUB = "https://github.com/nockesocks?tab=repositories&q=cryptic"  # the Cryptic apps only (a Cryptic org page later)
@@ -919,14 +919,7 @@ class TopBar(Horizontal):
     def compose(self) -> ComposeResult:
         yield SettingsIcon("⚙", classes="gear")
         yield Static(self.title_text, classes="apptitle")
-        yield Static("", classes="clock")
-
-    def on_mount(self):
-        self.tick()
-        self.set_interval(1, self.tick)
-
-    def tick(self):
-        self.query_one(".clock", Static).update(time.strftime("%H:%M:%S"))
+        yield Static(f"v{VERSION}", classes="version")
 
 
 class KeyBar(Static):
@@ -1587,7 +1580,7 @@ App.-transparent .topbar { background: ansi_default; }
 .gear { width: 5; padding: 0 2; color: $primary; }
 .gear:hover { background: $primary 25%; }
 .apptitle { width: 1fr; content-align: center middle; color: $primary 80%; }
-.clock { width: 12; content-align: right middle; padding: 0 2; color: $foreground; background: $panel; }
+.version { width: auto; content-align: right middle; padding: 0 2; color: $foreground 60%; background: $panel; }
 
 #stats { height: 3; padding: 1 2; background: $background; }
 #body { height: 1fr; }

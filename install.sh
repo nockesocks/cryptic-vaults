@@ -139,7 +139,8 @@ else
 fi
 
 command -v python3 >/dev/null 2>&1 || die "python3 not found"
-command -v cryptsetup >/dev/null 2>&1 || die "cryptsetup not found"
+# Debian puts cryptsetup in /usr/sbin, which only root's PATH has; the app itself runs as root.
+(PATH="$PATH:/usr/local/sbin:/usr/sbin:/sbin"; command -v cryptsetup >/dev/null 2>&1) || die "cryptsetup not found"
 
 # ── 2. Textual (system package, or a private venv as fallback) ────────
 PY="python3"
