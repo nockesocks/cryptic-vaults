@@ -60,4 +60,39 @@ async def main():
     print("PASS: drives pane lists, loads, toggles auto-load, releases, and follows the wrapper's list")
 
 
+async def toast_is_plain_text():
+    """A key hint or drive name in a toast must show as typed; [m] used to crash the app."""
+    app = c.CrypticVaults(False)
+    async with app.run_test(size=(140, 40), notifications=True) as pilot:
+        await pilot.pause(0.5)
+        app.clear_notifications()
+        app.notify("mount it with [m] or [SWAP] [/] [bad")
+        await pilot.pause(0.5)
+        assert [str(t.render()) for t in app.screen.query("Toast")] == ["mount it with [m] or [SWAP] [/] [bad"]
+    print("PASS: toasts show markup-like text as typed")
+
+
+async def copy_text():
+    """Clicking a toast copies it (and on the Mac asks the wrapper's pbcopy); Copy log copies the command log."""
+    app = c.CrypticVaults(False)
+    async with app.run_test(size=(140, 40), notifications=True) as pilot:
+        await pilot.pause(0.5)
+        app.clear_notifications()
+        msg = "remove [kitty] from Full Disk Access"
+        app.notify(msg, severity="error", timeout=60)
+        await pilot.pause(0.5)
+        await pilot.click("Toast")
+        await pilot.pause(0.3)
+        assert app._clipboard == msg, app._clipboard
+        assert [r["value"] for r in requests() if r["op"] == "clip"][-1:] == [msg]
+        await pilot.press("l")
+        await pilot.pause(0.3)
+        await pilot.click("#copy-log")
+        await pilot.pause(0.3)
+        assert msg in app._clipboard.splitlines(), app._clipboard
+    print("PASS: a clicked toast and Copy log reach the clipboard")
+
+
 asyncio.run(main())
+asyncio.run(toast_is_plain_text())
+asyncio.run(copy_text())

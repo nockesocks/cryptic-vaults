@@ -31,10 +31,11 @@ Everything it creates is standard **LUKS2**, the format `cryptsetup` uses on Lin
 
 ## Features
 
-- **Unlock and mount** – LUKS2 and LUKS1 drives and partitions, with a second chance when you mistype the passphrase.
+- **Unlock and mount** – LUKS2 and LUKS1 drives and partitions, with a second chance when you mistype the passphrase. Drives without encryption mount with the same key, including ext4, btrfs and XFS drives a Mac can't read.
 - **Encrypt a drive** – Fresh GPT, one partition, LUKS2 with AES-XTS-512, Argon2id and SHA-512, then ext4, exFAT, btrfs, XFS, FAT or NTFS, whichever tools are installed.
 - **Encrypted containers** – Keep an encrypted "vault" file on a normal drive without touching the rest of it.
-- **Format and wipe** – Quick signature wipe, zeros, random data, or TRIM for SSDs.
+- **Format and wipe** – Format a drive without encryption in any of the same filesystems. Wipe with a quick signature wipe, zeros, random data, or TRIM for SSDs.
+- **Copy anything** – Click a message to copy it, select text with the mouse and press `ctrl+c`, or use **Copy log** to copy a whole task log.
 - **Edit** – Rename a drive or change its passphrase from its details.
 - **Details** – Disk, USB, partition and LUKS header information, plus SMART health on Linux.
 - **macOS support** – The same app on a Mac, with your unlocked drives showing up in Finder. See [On macOS](#on-macos).
@@ -153,6 +154,15 @@ Pick the drive and press `u`. When it says `● locked`, unplug it.
 
 </details>
 
+<details>
+<summary><b>Copy a message or log</b></summary>
+
+- Click a message in the corner to copy its text. It closes as it copies, and every message is also kept in the command log (`l`).
+- In the details panel, dialogs and help, select text with the mouse and press `ctrl+c`.
+- Task windows and the command log have a **Copy log** button.
+
+</details>
+
 ## On macOS
 
 macOS can't read LUKS or ext4, so Cryptic Vaults brings its own Linux. When you start it, Cryptic Vaults boots a small VM, plugs your USB drives into it, and opens the same app you'd use on Linux. Each drive you unlock is shared back to your Mac and appears in your mount folder, so Finder and every other app can use it.
@@ -182,6 +192,13 @@ Cryptic Vaults remembers your choice for each drive, so a drive you released onc
 <summary><b>Unmounting says "target is busy"</b></summary>
 
 Something still has files open on the drive. Close any terminal, file manager or app using it and press `u` again.
+
+</details>
+
+<details>
+<summary><b>macOS: a drive encrypted with version 0.2.0 or older says "can't read superblock"</b></summary>
+
+Some USB adapters, mostly ones for large SSDs and hard drives, use 4096-byte sectors. Before 0.2.1, Cryptic Vaults on a Mac handed these drives to its VM as 512-byte drives. ext4 then couldn't mount, and macOS couldn't read the partition table. Cryptic Vaults now passes each drive's real sector size. A drive set up on a Mac with an older version needs encrypting or formatting again, which erases it.
 
 </details>
 

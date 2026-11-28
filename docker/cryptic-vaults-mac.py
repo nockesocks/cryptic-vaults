@@ -42,6 +42,7 @@ PW = pwd.getpwnam(USER)
 HOME = Path(PW.pw_dir)
 CONFIG = HOME / ".config" / "cryptic-vaults" / "tui"
 CTL = CONFIG / "ctl"
+CLIP_MAX = 1 << 20  # characters the TUI may put on the clipboard in one request
 DOCKER = ["docker", "--context", f"colima-{PROFILE}"]  # never DOCKER_CONTEXT: `colima stop` would then reset
 USER_ENV = {"HOME": str(HOME), "USER": USER,                # the user's active context to `default`
             "PATH": os.environ.get("CRYPTIC_VAULTS_PATH") or "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"}
@@ -127,8 +128,13 @@ def usb_identity(disk: str) -> dict:
     size = int(info.get("TotalSize") or info.get("Size") or 0)
     # no serial → name+size, so two identical no-name sticks count as one drive
     ident = re.sub(r"[^\w.-]", "", str(serial or ""))[:36] or "x" + hashlib.sha1(f"{name}{size}".encode()).hexdigest()[:16]
+    # The VM must see the drive's real sector size: macOS refuses raw reads that aren't whole sectors, so a
+    # 4096-byte-sector drive shown as 512 fails ext4's 1 KiB superblock read and its partition table is
+    # written in units macOS doesn't read.
+    block = int(info.get("DeviceBlockSize") or 512)
     return {"id": ident, "name": name, "size": size,
             "qemu": {"vendor": vendor[:8] or "USB", "product": (product or name)[:16], "serial": ident,
+                     "logical_block_size": block, "physical_block_size": block,
                      "rotation_rate": 1}}  # solid-state, so details don't say HDD
 
 
@@ -242,7 +248,8 @@ class Bridge(threading.Thread):
             self.push_state()
 
     def handle_requests(self):
-        """The TUI writes ctl/requests/<n>.json: {"op": "load" | "release" | "auto", "id": …, "value": bool}."""
+        """The TUI writes ctl/requests/<n>.json: {"op": "load" | "release" | "auto", "id": …, "value": bool},
+        or {"op": "clip", "value": text} to put text on the Mac's clipboard."""
         reqs = sorted((CTL / "requests").glob("*.json"))
         for r in reqs:
             try:
@@ -260,6 +267,8 @@ class Bridge(threading.Thread):
                 subprocess.run(["/usr/sbin/diskutil", "mountDisk", d], capture_output=True)
             elif req.get("op") == "url" and str(req.get("id")).startswith(LINKS):
                 as_user(["/usr/bin/open", req["id"]], check=False)  # updates and tips, in the user's browser
+            elif req.get("op") == "clip" and isinstance(req.get("value"), str) and len(req["value"]) <= CLIP_MAX:
+                as_user(["/usr/bin/pbcopy"], input=req["value"].encode(), check=False)
             elif req.get("op") in ("finder", "terminal", "copy") and req.get("id") in self.mounted:
                 self.open_share(req["op"], self.base / req["id"])
         if reqs:

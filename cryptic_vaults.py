@@ -15,6 +15,7 @@ Runs itself through sudo unless started as root (use --no-sudo to browse read-on
 """
 from __future__ import annotations
 
+import inspect
 import json
 import math
 import os
@@ -42,6 +43,7 @@ from textual.widgets import (
     Button, Checkbox, DataTable, Footer, Input, Label, Markdown, ProgressBar, RichLog, Select, Switch,
     Static,
 )
+from textual.widgets._toast import Toast  # not exported; clicking one copies its text
 
 # ───────────────────────────── palette ──────────────────────────────
 M = dict(
@@ -114,7 +116,7 @@ MKFS = {  # fstype -> (binary, label flag, force flag)
 FOREIGN_OWNER_FS = {"vfat", "exfat", "ntfs", "ntfs3"}  # need uid=/gid= mount opts
 
 # ───────────────────────────── about ────────────────────────────────
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 RELEASES = "https://github.com/nockesocks/cryptic-vaults/releases/latest"
 ANDROID = "https://github.com/nockesocks/cryptic-vaults-android"
 DEV_GITHUB = "https://github.com/nockesocks?tab=repositories&q=cryptic"  # the Cryptic apps only (a Cryptic org page later)
@@ -209,12 +211,20 @@ def mac_drive(dev: Dev) -> dict | None:
     return next((m for m in mac_drives() if m["id"] == sid), None) if sid else None
 
 
-def mac_request(op: str, drive_id: str, value: bool | None = None):
-    """Ask the wrapper to load or release a drive, or set its auto-load."""
+def mac_request(op: str, drive_id: str, value: bool | str | None = None):
+    """Ask the wrapper to load or release a drive, set its auto-load, or put text on the Mac's clipboard."""
     (CTL / "requests").mkdir(parents=True, exist_ok=True)
     tmp = CTL / "requests" / f"{time.time_ns()}.tmp"
     tmp.write_text(json.dumps({"op": op, "id": drive_id, "value": value}))
     tmp.rename(tmp.with_suffix(".json"))
+
+
+def plain(markup: str) -> str:
+    """A log line without its colour markup, for the clipboard."""
+    try:
+        return Text.from_markup(markup).plain
+    except Exception:  # noqa: BLE001 — not Rich markup: copy it as written
+        return markup
 
 
 def mac_share(dev: Dev) -> str | None:
@@ -484,6 +494,8 @@ def mount_dev(ctx: Ctx, path: str, target: str | None = None) -> str | None:
     cmd = ["mount", path, str(target)]
     if fstype in FOREIGN_OWNER_FS:
         cmd[1:1] = ["-o", f"uid={uid},gid={gid},umask=077"]
+    if MACOS and fstype == "exfat":
+        cmd[1:1] = ["-t", "exfat-fuse"]  # the Mac VM's kernel has no exFAT driver
     ctx.run(cmd)
     ctx.log(f"[{M['green']}]mounted {path} → {target}[/]")
     if MACOS:
@@ -1088,6 +1100,7 @@ class TaskScreen(ModalScreen[bool]):
         self.done = False
         self.ok = False
         self.wrong_pw = False
+        self.lines: list[str] = []
 
     def compose(self) -> ComposeResult:
         with Vertical(id="dialog", classes="wide"):
@@ -1096,6 +1109,7 @@ class TaskScreen(ModalScreen[bool]):
             yield Static("", id="status", classes="hint")
             yield RichLog(markup=True, wrap=True, id="tasklog")
             with Horizontal(classes="buttons"):
+                yield Button("Copy log", id="copy-log")
                 yield Button("Cancel", id="abort")
                 yield Button("Close", id="close", classes="primary", disabled=True)
 
@@ -1105,7 +1119,12 @@ class TaskScreen(ModalScreen[bool]):
 
     def _log(self, msg: str):
         self.query_one("#tasklog", RichLog).write(msg)
+        self.lines.append(msg)
         self.app.log_line(msg)
+
+    @on(Button.Pressed, "#copy-log")
+    def _copy_log(self):
+        self.app.copy_lines([self.title_text, *self.lines])
 
     @work(thread=True)
     def execute(self):
@@ -1164,12 +1183,17 @@ class LogScreen(ModalScreen):
             yield Label(" Command log", classes="title")
             yield RichLog(markup=True, wrap=True, id="tasklog")
             with Horizontal(classes="buttons"):
+                yield Button("Copy log", id="copy-log")
                 yield Button("Close", id="close", classes="primary")
 
     def on_mount(self):
         log = self.query_one(RichLog)
         for line in self.app.log_lines or [f"[{M['overlay1']}]nothing has run yet[/]"]:
             log.write(line)
+
+    @on(Button.Pressed, "#copy-log")
+    def _copy_log(self):
+        self.app.copy_lines(self.app.log_lines)
 
     @on(Button.Pressed, "#close")
     def _close(self):
@@ -1293,6 +1317,8 @@ Type your sudo password when asked: the app needs root to unlock and mount drive
 # How to
 
 **Encrypt a USB stick.** Pick the drive marked `(usb)` and press `e`. Type a passphrase twice, type the drive's name to confirm (for example `/dev/sdb`), then press **Encrypt**. This erases the drive.
+
+**Copy text.** Click a message in the corner to copy it (it closes). In the details panel, dialogs and this help, drag over text and press `ctrl+c`. **Copy log** in the command log (`l`) and in task windows copies the whole log; messages are kept there too.
 
 **Open an encrypted drive.** Pick it (it says `● locked`), press `m`, type your passphrase and press **Mount**.
 
@@ -1719,11 +1745,40 @@ class CrypticVaults(App):
             self._mac_errors_shown = set()
             self.set_interval(2, self.show_mac_errors)
 
+    def notify(self, message, **kwargs):
+        """Toasts are plain text: a key hint like [m] or a drive name must not parse as markup.
+        Textual 2.1 (the Mac image) has no markup switch, so it gets escaped text."""
+        if "markup" in inspect.signature(App.notify).parameters:
+            super().notify(message, **{**kwargs, "markup": False})
+        else:
+            super().notify(escape(message), **kwargs)
+        col = {"error": M["red"], "warning": M["yellow"]}.get(kwargs.get("severity"), M["subtext0"])
+        self.log_line(f"[{col}]{escape(str(message))}[/]")  # kept in the command log [l], to copy later
+
+    def copy_to_clipboard(self, text: str):
+        """OSC 52 reaches the terminal only if every multiplexer passes it on; on the Mac the wrapper's pbcopy
+        always works, so it does both."""
+        super().copy_to_clipboard(text)
+        if MACOS:
+            mac_request("clip", "", text)
+
+    def copy_lines(self, lines: list[str]):
+        text = "\n".join(plain(m) for m in lines)
+        self.copy_to_clipboard(text)
+        self.notify(f"copied {len(text.splitlines())} lines", timeout=3)
+
+    def on_click(self, event):
+        """A click closes a toast; it copies the toast's text first, so a message can always be pasted."""
+        if isinstance(event.widget, Toast) and (n := getattr(event.widget, "_notification", None)):
+            msg = n.message if getattr(n, "markup", True) is False else plain(n.message)
+            self.copy_to_clipboard("\n".join(filter(None, (n.title, msg))))
+            self.notify("copied the message", timeout=3)
+
     def show_mac_errors(self):
         """The wrapper couldn't hand a drive over; without this it just looks undetected."""
         errors = {m["error"] for m in mac_drives() if m.get("error")}
         for e in errors - self._mac_errors_shown:
-            self.notify(escape(e), severity="error", timeout=60)
+            self.notify(e, severity="error", timeout=60)
         self._mac_errors_shown = errors
 
     def apply_settings(self):
@@ -2111,7 +2166,7 @@ class CrypticVaults(App):
         if not fields:
             self.notify("nothing editable here (whole drives have no name; pick a partition)", severity="warning")
             return
-        note = "" if not d.is_luks or d.mapper else "Unlock it with [m] first to rename the filesystem inside."
+        note = "" if not d.is_luks or d.mapper else "Unlock it with [b]m[/b] first to rename the filesystem inside."
 
         def go(v):
             if not v:
