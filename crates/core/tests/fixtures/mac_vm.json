@@ -1,0 +1,138 @@
+{
+  "blockdevices": [
+    {
+      "name": "vda",
+      "kname": "vda",
+      "path": "/dev/vda",
+      "type": "disk",
+      "size": 10737418240,
+      "fstype": null,
+      "fsver": null,
+      "label": null,
+      "uuid": null,
+      "model": null,
+      "serial": null,
+      "vendor": "0x1af4",
+      "tran": null,
+      "rota": false,
+      "rm": false,
+      "ro": false,
+      "hotplug": false,
+      "mountpoints": [
+        null
+      ],
+      "pkname": null,
+      "pttype": "dos",
+      "partlabel": null,
+      "wwn": null,
+      "children": [
+        {
+          "name": "vda1",
+          "kname": "vda1",
+          "path": "/dev/vda1",
+          "type": "part",
+          "size": 10736369664,
+          "fstype": "ext4",
+          "fsver": null,
+          "label": null,
+          "uuid": null,
+          "model": null,
+          "serial": null,
+          "vendor": null,
+          "tran": null,
+          "rota": false,
+          "rm": false,
+          "ro": false,
+          "hotplug": false,
+          "mountpoints": [
+            "/"
+          ],
+          "pkname": "vda",
+          "pttype": null,
+          "partlabel": null,
+          "wwn": null
+        }
+      ]
+    },
+    {
+      "name": "sr0",
+      "kname": "sr0",
+      "path": "/dev/sr0",
+      "type": "disk",
+      "size": 1073741312,
+      "fstype": null,
+      "fsver": null,
+      "label": null,
+      "uuid": null,
+      "model": "QEMU DVD-ROM",
+      "serial": null,
+      "vendor": null,
+      "tran": null,
+      "rota": false,
+      "rm": false,
+      "ro": false,
+      "hotplug": false,
+      "mountpoints": [
+        null
+      ],
+      "pkname": null,
+      "pttype": null,
+      "partlabel": null,
+      "wwn": null
+    },
+    {
+      "name": "sda",
+      "kname": "sda",
+      "path": "/dev/sda",
+      "type": "disk",
+      "size": 15518924800,
+      "fstype": null,
+      "fsver": null,
+      "label": null,
+      "uuid": null,
+      "model": "Ultra",
+      "serial": null,
+      "vendor": "SanDisk ",
+      "tran": "usb",
+      "rota": false,
+      "rm": true,
+      "ro": false,
+      "hotplug": true,
+      "mountpoints": [
+        null
+      ],
+      "pkname": null,
+      "pttype": "dos",
+      "partlabel": null,
+      "wwn": null,
+      "children": [
+        {
+          "name": "sda1",
+          "kname": "sda1",
+          "path": "/dev/sda1",
+          "type": "part",
+          "size": 15517876224,
+          "fstype": "exfat",
+          "fsver": null,
+          "label": "STICK",
+          "uuid": "1111-2222",
+          "model": null,
+          "serial": null,
+          "vendor": null,
+          "tran": null,
+          "rota": false,
+          "rm": false,
+          "ro": false,
+          "hotplug": false,
+          "mountpoints": [
+            "/media/STICK"
+          ],
+          "pkname": "sda",
+          "pttype": null,
+          "partlabel": null,
+          "wwn": null
+        }
+      ]
+    }
+  ]
+}

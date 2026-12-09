@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/tui", "crates/mac", "tests/integration"]
+
+[workspace.package]
+version = "0.4.0"
+edition = "2021"
+license-file = "LICENSE"
+repository = "https://github.com/nockesocks/cryptic-vaults"
+
+[workspace.dependencies]
+cryptic-vaults-core = { path = "crates/core" }
+rustix = { version = "1", features = ["fs", "process", "pipe"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zeroize = "1"

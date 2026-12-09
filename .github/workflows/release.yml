@@ -1,0 +1,149 @@
+name: release
+# Tag v<workspace version> -> tarballs + SHA256SUMS in a DRAFT release.
+# SHA256SUMS covers every release file (tarballs and install.sh). The owner signs it locally
+# (SHA256SUMS.asc) before publishing; no key is ever in CI.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --workspace --locked
+
+  linux:
+    name: linux ${{ matrix.arch }}
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { arch: x86_64,  target: x86_64-unknown-linux-musl }
+          - { arch: aarch64, target: aarch64-unknown-linux-musl }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag must equal the workspace version
+        run: |
+          version=$(sed -n '/^\[workspace\.package\]/,/^\[/{s/^version *= *"\([^"]*\)".*/\1/p;}' Cargo.toml | head -n 1)
+          test -n "$version"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "tag $GITHUB_REF_NAME does not match workspace version v$version" >&2
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: mlugg/setup-zig@v2
+      - run: cargo install cargo-zigbuild --version 0.24.1 --locked
+      - run: cargo zigbuild --release --locked -p cryptic-vaults --target ${{ matrix.target }}
+      - name: Binary must be static
+        run: |
+          bin="target/${{ matrix.target }}/release/cryptic-vaults"
+          if file "$bin" | grep -q "statically linked"; then exit 0; fi
+          if ldd "$bin" 2>&1 | grep -q "not a dynamic executable"; then exit 0; fi
+          echo "$bin is not statically linked" >&2
+          file "$bin" >&2 || true
+          exit 1
+      - name: Package
+        run: |
+          name="cryptic-vaults-$VERSION-linux-${{ matrix.arch }}"
+          mkdir -p stage out
+          cp "target/${{ matrix.target }}/release/cryptic-vaults" LICENSE README.md stage/
+          tar -czf "out/$name.tar.gz" -C stage cryptic-vaults LICENSE README.md
+          # the macOS jobs need the bare binary for the container image
+          mkdir -p "bin-${{ matrix.arch }}"
+          cp "target/${{ matrix.target }}/release/cryptic-vaults" "bin-${{ matrix.arch }}/cryptic-vaults"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tarball-linux-${{ matrix.arch }}
+          path: out/*.tar.gz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bin-linux-${{ matrix.arch }}
+          path: bin-${{ matrix.arch }}/cryptic-vaults
+          if-no-files-found: error
+
+  macos:
+    name: macos ${{ matrix.arch }}
+    needs: linux
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          # the tarball's arch is `uname -m` on a Mac (arm64); its linux binary is the VM's arch (aarch64)
+          - { arch: arm64,  runner: macos-15,       target: aarch64-apple-darwin, linux_arch: aarch64 }
+          - { arch: x86_64, runner: macos-15-intel, target: x86_64-apple-darwin,  linux_arch: x86_64 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version from the workspace
+        run: |
+          version=$(sed -n '/^\[workspace\.package\]/,/^\[/{s/^version *= *"\([^"]*\)".*/\1/p;}' Cargo.toml | head -n 1)
+          test -n "$version"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - run: cargo build --release --locked -p cryptic-vaults-mac --target ${{ matrix.target }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: bin-linux-${{ matrix.linux_arch }}
+          path: linux-bin
+      - name: Package
+        run: |
+          name="cryptic-vaults-$VERSION-macos-${{ matrix.arch }}"
+          mkdir -p stage/linux stage/docker out
+          cp "target/${{ matrix.target }}/release/cryptic-vaults-mac" stage/
+          cp linux-bin/cryptic-vaults stage/linux/cryptic-vaults
+          cp docker/Dockerfile docker/compose.yml docker/smb.conf docker/entrypoint.sh stage/docker/
+          chmod 755 stage/cryptic-vaults-mac stage/linux/cryptic-vaults stage/docker/entrypoint.sh
+          COPYFILE_DISABLE=1 tar -czf "out/$name.tar.gz" -C stage cryptic-vaults-mac linux docker
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tarball-macos-${{ matrix.arch }}
+          path: out/*.tar.gz
+          if-no-files-found: error
+
+  draft:
+    needs: [test, linux, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tarball-*
+          path: dist
+          merge-multiple: true
+      - name: SHA256SUMS
+        working-directory: dist
+        run: |
+          test "$(ls -1 *.tar.gz | wc -l)" -eq 4
+          cp ../install.sh install.sh
+          sha256sum *.tar.gz install.sh | sort -k 2 > SHA256SUMS
+          rm install.sh
+          cat SHA256SUMS
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/SHA256SUMS
+            install.sh
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "Cryptic Vaults ${GITHUB_REF_NAME#v}" \
+            --notes "Signed: verify with SHA256SUMS.asc (see README → Verify your download)." \
+            dist/*.tar.gz dist/SHA256SUMS install.sh

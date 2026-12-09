@@ -1,0 +1,20 @@
+# Run by the Mac wrapper against the `cryptic-vaults` Colima VM (docker --host unix://~/.colima/cryptic-vaults/docker.sock).
+name: cryptic-vaults
+services:
+  cryptic-vaults:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: cryptic-vaults:latest
+    container_name: cryptic-vaults
+    privileged: true        # dm-crypt, mount, losetup
+    network_mode: host      # Samba on the VM's loopback, forwarded to the Mac's 127.0.0.1:4450
+    init: true
+    environment:
+      - CRYPTIC_VAULTS_SMB_PW
+      - CRYPTIC_VAULTS_SMB_ROOT
+      - DM_DISABLE_UDEV=1     # the VM's udev never confirms dm devices: cryptsetup makes its own nodes
+    volumes:
+      - /dev:/dev           # hot-plugged sticks appear here
+      - ${CRYPTIC_VAULTS_CONFIG:?}:/home/cryptic-vaults/.config/cryptic-vaults
+      - ${CRYPTIC_VAULTS_CONFIG:?}/ctl:/ctl

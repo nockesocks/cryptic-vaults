@@ -1,0 +1,16 @@
+[package]
+name = "cryptic-vaults-itest"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+description = "Integration test: the core disk tasks against loop devices, in a throwaway privileged Linux container"
+publish = false
+
+[[bin]]
+name = "itest"
+path = "src/main.rs"
+
+[dependencies]
+cryptic-vaults-core = { workspace = true }
+rustix = { workspace = true }

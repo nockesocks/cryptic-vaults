@@ -1,0 +1,31 @@
+[package]
+name = "cryptic-vaults"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+repository.workspace = true
+description = "Cryptic Vaults: LUKS disk manager for the terminal"
+
+[lib]
+name = "tui"
+
+[[bin]]
+name = "cryptic-vaults"
+path = "src/main.rs"
+
+[dependencies]
+cryptic-vaults-core = { workspace = true }
+ratatui = "0.30"
+# Input from /dev/tty by poll, not kqueue (macOS kqueue can't watch /dev/tty), as in Cryptic Pass.
+crossterm = { version = "0.29", features = ["use-dev-tty"] }
+unicode-width = "0.2"
+base64 = "0.22"
+rustix = { workspace = true }
+# Flag handlers for SIGTERM and SIGHUP (already in the tree through crossterm).
+signal-hook = "0.3"
+zeroize = { workspace = true }
+
+[dev-dependencies]
+# Scripted FakeRunner and FakeSys for the flow tests (never enabled in a shipped build).
+cryptic-vaults-core = { workspace = true, features = ["fake"] }
+serde_json = { workspace = true }
